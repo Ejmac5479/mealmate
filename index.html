@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MealMate</title><style>
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,sans-serif;background:#f5f8f2;color:#253c2d;margin:0}header{background:#267249;color:white;padding:24px 18px;border-radius:0 0 20px 20px}header h1{margin:0}main{max-width:720px;margin:auto;padding:16px}section{background:white;border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 2px 12px #193e2512}h2{font-size:20px;margin-top:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;font-size:13px;font-weight:650}input,select{width:100%;padding:11px;border:1px solid #cbd7cb;border-radius:9px;font:inherit;margin-top:5px}button{border:0;border-radius:10px;background:#267249;color:white;font:inherit;font-weight:700;padding:12px 16px;margin:8px 6px 0 0}button.alt{background:#e8f2e8;color:#276d43}.note,small{color:#687a6b;font-size:12px}.meal{border-bottom:1px solid #e7ede7;padding:11px 0}.price{font-size:28px;font-weight:800;color:#267249}.shop{display:flex;gap:10px;border-bottom:1px solid #eee;padding:9px 0}.shop input{width:auto}.shop label{font-size:14px;font-weight:400}#out{display:none}details{padding:9px 0;border-bottom:1px solid #edf0ea}summary{font-weight:700;cursor:pointer}li{margin:7px 0}@media print{#setup,button{display:none}#out{display:block!important}body{background:white}section{box-shadow:none}}
+</style></head><body><header><h1>🥕 MealMate</h1><div>Budget-friendly recipes & shopping lists</div></header><main><section><h2>Weekly specials update (Tuesday midnight reset)</h2><p>Open each supermarket's specials, then enter the prices you find. Your changes are saved on this device.</p><p><a href="https://www.woolworths.com.au/shop/browse/specials" target="_blank">Woolworths specials</a> · <a href="https://www.coles.com.au/on-special" target="_blank">Coles specials</a> · <a href="https://www.aldi.com.au/" target="_blank">ALDI</a></p><label>Product<select id="editproduct"></select></label><div class="grid"><label>Supermarket<select id="editstore"><option>Woolworths</option><option>Coles</option><option>ALDI</option></select></label><label>Price (AUD)<input type="number" id="editprice" min="0" step="0.01"></label></div><button onclick="savePrice()">Save price</button><button class="alt" onclick="resetPrices()">Reset example prices</button><p id="updated" class="note"></p><p class="note">Prices are entered manually; links open external websites and do not import data automatically. Local browser storage may be cleared by your browser.</p></section><section id="setup"><h2>Your meal plan</h2><div class="grid">
+<label>Budget (AUD)<input id="budget" type="number" min="1" value="120"></label>
+<label>People<input id="people" type="number" min="1" max="10" value="2"></label>
+<label>Days<input id="days" type="number" min="1" max="14" value="7"></label>
+<label>Meals per day<select id="meals"><option value="2">Lunch and dinner</option><option value="1">Dinner only</option></select></label>
+<label>Store<select id="store"><option value="Compare all three">Compare all three (cheapest per item)</option><option>ALDI</option><option>Woolworths</option><option>Coles</option></select></label>
+<label>Diet<select id="diet"><option value="all">Any</option><option value="veg">Vegetarian</option></select></label><label>Cuisine<select id="cuisine"><option value="any">Any / mixed</option><option>Mexican</option><option>Italian</option><option>Indian</option><option>Chinese</option><option>Australian</option></select></label><label>Meal type<select id="goal"><option value="any">Any</option><option value="family">Family favourites</option><option value="lowfat">Lower-fat options</option><option value="lowercal">Lower-calorie options</option><option value="protein">Higher-protein options</option></select></label></div>
+<label style="margin-top:14px">Ingredients to avoid (comma-separated)<input id="exclude" placeholder="e.g. tuna, eggs, onions"></label><p class="note">In comparison mode, each ingredient is assigned to its lowest-priced store; this may require shopping at multiple stores. Prices are illustrative Australian supermarket estimates, not live quotes. Recipes are designed for low effort, batch cooking and leftovers. Cuisine and nutrition categories are approximate; calories are not calculated.</p><button id="generateBtn" type="button" onclick="try{plan()}catch(e){alert(e.message)}">Generate meal plan</button></section>
+<div id="out"><section><h2>Budget summary</h2><div class="price" id="price"></div><div id="budgetnote"></div><button class="alt" onclick="window.print()">Print / save PDF</button><button class="alt" onclick="copylist()">Copy shopping list</button><button class="alt" onclick="plan(true)">Change recipes</button></section>
+<section><h2>Your schedule</h2><div id="schedule"></div></section><section><h2>Recipes</h2><div id="recipes"></div></section><section><h2>Shopping list</h2><div id="shop"></div><p class="note">Quantities are approximate purchase packs; check your pantry and serving sizes before shopping.</p></section></div></main>
+<script>
+const I={rice:['Rice 1 kg',2.8],potato:['Potatoes 2 kg',5],pasta:['Pasta 500 g',1.2],beans:['Beans 400 g can',1.1],chickpeas:['Chickpeas 400 g can',1],tomato:['Crushed tomatoes 400 g can',1.1],corn:['Corn 400 g can',1.2],chicken:['Chicken thighs 1 kg',11],mince:['Beef mince 500 g',7],lentils:['Red lentils 500 g',2.2],eggs:['Eggs 12 pack',5.2],cheese:['Shredded cheese 500 g',5.5],yoghurt:['Plain yoghurt 500 g',3],onions:['Onions 1 kg',2.8],carrots:['Carrots 1 kg',2.4],vegetables:['Frozen mixed veg 1 kg',3.5],spice:['Mexican spice sachet',1.5],curry:['Curry powder',2],tuna:['Tuna 95 g can',1.2]};
+const STORE_PRICES={
+'ALDI':{rice:2.8,potato:5,pasta:1.2,beans:1.1,chickpeas:1,tomato:1.1,corn:1.2,chicken:11,mince:7,lentils:2.2,eggs:5.2,cheese:5.5,yoghurt:3,onions:2.8,carrots:2.4,vegetables:3.5,spice:1.5,curry:2,tuna:1.2},
+'Coles':{rice:2.6,potato:5.5,pasta:1.1,beans:1.05,chickpeas:1.15,tomato:1.0,corn:1.35,chicken:10.5,mince:7.5,lentils:2.4,eggs:5.5,cheese:5.2,yoghurt:3.2,onions:3,carrots:2.5,vegetables:3.4,spice:1.6,curry:1.8,tuna:1.1},
+'Woolworths':{rice:3,potato:4.8,pasta:1.3,beans:1.0,chickpeas:1.05,tomato:1.15,corn:1.1,chicken:11.5,mince:6.9,lentils:2.3,eggs:5,cheese:5.8,yoghurt:2.9,onions:2.7,carrots:2.3,vegetables:3.6,spice:1.4,curry:2.1,tuna:1.15}};
+const ORIGINAL_PRICES=JSON.parse(JSON.stringify(STORE_PRICES));
+function sydneyWeekKey(date=new Date()){
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Sydney',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
+ const vals=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+ const d=new Date(Date.UTC(+vals.year,+vals.month-1,+vals.day));
+ const daysSinceTuesday=(d.getUTCDay()+5)%7;
+ d.setUTCDate(d.getUTCDate()-daysSinceTuesday);
+ return d.toISOString().slice(0,10);
+}
+const STORAGE_KEY='mealmate-manual-prices-v1';
+function restoreSavedPrices(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
+  if(!saved)return;
+  if(saved.week!==sydneyWeekKey()){localStorage.removeItem(STORAGE_KEY);return;}
+  for(const store of Object.keys(STORE_PRICES))
+   for(const key of Object.keys(STORE_PRICES[store]))
+    if(typeof saved.prices?.[store]?.[key]==='number')
+     STORE_PRICES[store][key]=saved.prices[store][key];
+  if(saved.updated)document.addEventListener('DOMContentLoaded',()=>el('updated').textContent='Last manually updated: '+saved.updated);
+ }catch(e){console.warn('Could not restore prices',e)}
+}
+restoreSavedPrices();
+function refreshWeeklyPrices(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
+  if(saved&&saved.week!==sydneyWeekKey()){
+   for(const store of Object.keys(STORE_PRICES))Object.assign(STORE_PRICES[store],ORIGINAL_PRICES[store]);
+   localStorage.removeItem(STORAGE_KEY);
+   el('updated').textContent='Specials expired Tuesday at 12:00 am Sydney time. Original estimated prices restored.';
+   loadPrice();
+  }
+ }catch(e){console.warn(e)}
+}
+
+document.addEventListener('DOMContentLoaded',()=>{el('editproduct').innerHTML=Object.keys(I).map(k=>'<option value="'+k+'">'+I[k][0]+'</option>').join('');loadPrice();el('editproduct').addEventListener('change',loadPrice);el('editstore').addEventListener('change',loadPrice)});
+function loadPrice(){el('editprice').value=STORE_PRICES[el('editstore').value][el('editproduct').value]}
+function savePrice(){refreshWeeklyPrices();let v=Number(el('editprice').value);if(!el('editprice').value||!Number.isFinite(v)||v<0)return alert('Enter a valid price');STORE_PRICES[el('editstore').value][el('editproduct').value]=v;let updated=new Date().toLocaleString('en-AU');try{localStorage.setItem(STORAGE_KEY,JSON.stringify({prices:STORE_PRICES,updated,week:sydneyWeekKey()}))}catch(e){alert('Your browser could not save prices.')}el('updated').textContent='Last manually updated: '+updated;if(el('out').style.display==='block')plan()}
+function resetPrices(){if(!confirm('Remove all manually entered prices?'))return;localStorage.removeItem(STORAGE_KEY);location.reload()}
+const storeChoice=()=>el('store').value;
+function bestPrice(key){let stores=storeChoice()==='Compare all three'?Object.keys(STORE_PRICES):[storeChoice()];return stores.map(store=>({store,price:STORE_PRICES[store][key]})).sort((a,b)=>a.price-b.price)[0]}
+const R=[
+['Chicken burrito bowls',0,{chicken:1,rice:1,beans:2,corn:1,spice:1,yoghurt:1},'Bake seasoned chicken at 200°C until 74°C inside. Cook rice. Warm drained beans and corn. Serve in bowls with yoghurt.'],
+['Cheesy Mexican potato & bean bake',1,{potato:1,beans:2,tomato:2,cheese:1,spice:1},'Dice potatoes and roast at 200°C until tender. Mix with drained beans, tomatoes and seasoning. Top with cheese and bake until bubbling.'],
+['Beef and veggie pasta',0,{pasta:1,mince:1,tomato:2,onions:1,carrots:1},'Brown beef mince with chopped onion. Stir in grated carrot and tomatoes, simmer until cooked, and combine with pasta.'],
+['Chickpea lentil curry & rice',1,{chickpeas:2,lentils:1,rice:1,tomato:2,curry:1},'Simmer rinsed lentils in tomatoes, water and curry until tender. Add drained chickpeas and serve with rice.'],
+['One-tray chicken & potatoes',0,{chicken:1,potato:1,vegetables:1},'Roast potato pieces at 200°C for 15 minutes, add chicken and cook to 74°C internally. Add vegetables and roast until hot.'],
+['Egg & vegetable fried rice',1,{rice:1,eggs:1,vegetables:1},'Cook rice and cool promptly. Scramble eggs with vegetables, add rice and heat thoroughly.'],
+['Tuna pasta bake',0,{pasta:1,tuna:4,cheese:1,vegetables:1},'Cook pasta, mix with drained tuna and hot vegetables. Top with cheese and bake until bubbling.'],
+['Lentil bolognese',1,{pasta:1,lentils:1,tomato:2,onions:1,carrots:1},'Simmer lentils, grated carrots, onions and tomatoes with enough water until tender; serve with pasta.'],
+['Potato & vegetable frittata',1,{potato:1,eggs:1,vegetables:1,cheese:1},'Roast sliced potato until tender. Add eggs and vegetables to an oven-safe dish; top with cheese and bake until set.']
+];
+const RECIPE_TAGS=[{cuisine:'Mexican',goals:['family','protein']},{cuisine:'Mexican',goals:['family']},{cuisine:'Italian',goals:['family','protein']},{cuisine:'Indian',goals:['lowfat','lowercal']},{cuisine:'Australian',goals:['family','protein']},{cuisine:'Chinese',goals:['lowfat','lowercal']},{cuisine:'Italian',goals:['family']},{cuisine:'Italian',goals:['lowfat','lowercal']},{cuisine:'Australian',goals:['family','protein']}];
+let n=0,last='';
+const exclusionTerms=()=>el('exclude').value.toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
+function recipeAllowed(r){let words=Object.keys(r[2]).map(k=>k+' '+I[k][0]).join(' ').toLowerCase();return !exclusionTerms().some(term=>words.includes(term)||((term==='fish'||term==='seafood')&&'tuna' in r[2])||(term==='beef'&&'mince' in r[2]))}
+const el=id=>document.getElementById(id),dollar=x=>'$'+x.toFixed(2);
+function tally(arr,p){let q={};for(let r of arr)for(let [key,v] of Object.entries(r[2]))q[key]=(q[key]||0)+v*p/4;let packs={},cost=0;for(let [key,v] of Object.entries(q)){packs[key]=Math.ceil(v);cost+=packs[key]*bestPrice(key).price}return {packs,cost}}
+function plan(roll=false){refreshWeeklyPrices();if(roll)n++;let budget=+el('budget').value,p=+el('people').value,days=+el('days').value,per=+el('meals').value;if(!budget||!p||!days)return alert('Please enter valid numbers.');let options=R.filter((r,i)=>(el('diet').value==='all'||r[1])&&recipeAllowed(r)&&(el('cuisine').value==='any'||RECIPE_TAGS[i].cuisine===el('cuisine').value)&&(el('goal').value==='any'||RECIPE_TAGS[i].goals.includes(el('goal').value)));if(!options.length){alert('No recipes match your selected filters. Try another cuisine, meal type or exclusion.');return;}let selected=Array.from({length:days*per},(_,i)=>options[(i+n)%options.length]);let obj=tally(selected,p);let k=0;while(obj.cost>budget&&k<selected.length){let veg=options.filter(r=>r[1]);let ix=selected.findIndex(r=>!r[1]);if(ix<0||!veg.length)break;selected[ix]=veg[(k+n)%veg.length];obj=tally(selected,p);k++}
+el('out').style.display='block';el('price').textContent=dollar(obj.cost);el('budgetnote').textContent=obj.cost<=budget?`Estimated ${dollar(budget-obj.cost)} remaining from your ${dollar(budget)} budget.`:`This plan is ${dollar(obj.cost-budget)} above your budget estimate. Try fewer days or a larger budget.`;
+el('schedule').innerHTML=Array.from({length:days},(_,i)=>'<div class="meal"><b>Day '+(i+1)+'</b><div>'+Array.from({length:per},(_,j)=>(per===2?(j?'Dinner':'Lunch'):'Dinner')+': '+selected[i*per+j][0]).join('<br>')+'</div></div>').join('');
+el('recipes').innerHTML=[...new Set(selected)].map(r=>'<details><summary>'+r[0]+'</summary><p><b>Ingredients:</b> '+Object.keys(r[2]).map(x=>I[x][0]).join(', ')+'</p><p>'+r[3]+'</p><small>Scale portions to your household; quantities are estimates.</small></details>').join('');
+let rows=Object.entries(obj.packs).sort((a,b)=>I[a[0]][0].localeCompare(I[b[0]][0]));last='MealMate shopping list\n'+rows.map(([x,c])=>`${c} × ${I[x][0]} — ${dollar(c*bestPrice(x).price)+' ('+bestPrice(x).store+')'}`).join('\n')+'\nTotal: '+dollar(obj.cost);el('shop').innerHTML='<p class="note">Each item is priced at its cheapest estimated store in the selected comparison mode.</p>'+rows.map(([x,c])=>'<div class="shop"><input type="checkbox"><label>'+c+' × '+I[x][0]+' — '+dollar(c*bestPrice(x).price)+' ('+bestPrice(x).store+')'+'</label></div>').join('');el('out').scrollIntoView({behavior:'smooth'});}
+function copylist(){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(last).then(()=>alert('Shopping list copied!')).catch(()=>prompt('Copy your shopping list:',last))}else{prompt('Copy your shopping list:',last)}}
+</script></body></html>
